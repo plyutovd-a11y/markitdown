@@ -1,13 +1,16 @@
 name: Сборка и релиз
 
-# Релиз создаётся при отправке тега вида v1.2.3:
-#   git tag v1.2.3
-#   git push origin v1.2.3
+# Релиз создаётся одним из двух способов:
+#   1) отправить тег:  git tag v1.2.3 && git push origin v1.2.3
+#   2) на GitHub: Releases -> Draft a new release -> новый тег v1.2.3 -> Publish.
+#      Workflow соберёт exe и приложит его к этому релизу.
 # Ручной запуск (вкладка Actions -> Run workflow) только собирает exe
 # и прикладывает его к запуску как артефакт, без релиза.
 on:
   push:
     tags: ["v*"]
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -27,6 +30,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'release' && github.event.release.tag_name || github.ref }}
 
       - uses: actions/setup-python@v5
         with:
@@ -67,20 +72,20 @@ jobs:
           if-no-files-found: error
 
       - name: Публикация релиза
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: github.event_name == 'release' || startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || github.ref_name }}
         run: |
           notes="Скачайте markitdown.exe и запустите. Установка не нужна.
 
           Windows может показать предупреждение SmartScreen, потому что файл не подписан цифровой подписью: нажмите «Подробнее» → «Выполнить в любом случае».
 
           Для файлов .doc и .ppt нужен установленный LibreOffice или Microsoft Office."
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/markitdown.exe dist/SHA256SUMS.txt --clobber
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/markitdown.exe dist/SHA256SUMS.txt --clobber --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$TAG" dist/markitdown.exe dist/SHA256SUMS.txt \
+            gh release create "$TAG" dist/markitdown.exe dist/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" \
               --title "MarkItDown Конвертер $TAG" \
               --notes "$notes" \
               --generate-notes

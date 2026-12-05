@@ -41,7 +41,7 @@ python -m venv .venv
 
 Локально: запустите `build.bat`. Он собирает программу в один файл `dist\markitdown.exe` с помощью PyInstaller и пишет ход сборки в `build.log`. В конце лога должно быть «Код завершения: 0».
 
-Через GitHub Actions: отправьте тег с номером версии, и workflow `.github/workflows/release.yml` соберёт exe на Windows и опубликует релиз.
+Через GitHub Actions: опубликуйте новый релиз на GitHub (Releases → Draft a new release → новый тег, например `v1.1.0` → Publish) или отправьте такой тег из git. Workflow `.github/workflows/release.yml` соберёт exe на Windows и приложит его к релизу.
 
 ```
 git tag v1.1.0
