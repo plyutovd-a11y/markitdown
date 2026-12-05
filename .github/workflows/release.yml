@@ -1,0 +1,87 @@
+name: Сборка и релиз
+
+# Релиз создаётся при отправке тега вида v1.2.3:
+#   git tag v1.2.3
+#   git push origin v1.2.3
+# Ручной запуск (вкладка Actions -> Run workflow) только собирает exe
+# и прикладывает его к запуску как артефакт, без релиза.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            constraints.txt
+
+      - name: Установка зависимостей
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -c constraints.txt
+
+      - name: Проверка, что модули загружаются
+        run: |
+          python -c "import markitdown, extra_converters; print('markitdown', markitdown.__version__ if hasattr(markitdown, '__version__') else 'ok')"
+          python -m py_compile app.py extra_converters.py
+
+      - name: Сборка exe
+        run: python -m PyInstaller --noconfirm --clean markitdown.spec
+
+      - name: Контрольная сумма
+        working-directory: dist
+        run: |
+          test -f markitdown.exe
+          sha256sum markitdown.exe > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          ls -l
+
+      - name: Артефакт запуска
+        uses: actions/upload-artifact@v4
+        with:
+          name: markitdown-exe
+          path: |
+            dist/markitdown.exe
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+
+      - name: Публикация релиза
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          notes="Скачайте markitdown.exe и запустите. Установка не нужна.
+
+          Windows может показать предупреждение SmartScreen, потому что файл не подписан цифровой подписью: нажмите «Подробнее» → «Выполнить в любом случае».
+
+          Для файлов .doc и .ppt нужен установленный LibreOffice или Microsoft Office."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/markitdown.exe dist/SHA256SUMS.txt --clobber
+          else
+            gh release create "$TAG" dist/markitdown.exe dist/SHA256SUMS.txt \
+              --title "MarkItDown Конвертер $TAG" \
+              --notes "$notes" \
+              --generate-notes
+          fi

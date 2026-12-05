@@ -4,6 +4,12 @@
 
 Работает на библиотеке [MarkItDown](https://github.com/microsoft/markitdown) от Microsoft и добавляет к ней форматы, которых в ней нет: `.doc`, `.ppt`, `.rtf`, `.odt`, `.epub`.
 
+## Скачать
+
+Готовый `markitdown.exe` лежит на странице [Releases](https://github.com/plyutovd-a11y/markitdown/releases/latest). Установка не нужна: скачайте и запустите.
+
+Файл не подписан цифровой подписью, поэтому Windows может показать предупреждение SmartScreen. Нажмите «Подробнее» → «Выполнить в любом случае». Подлинность файла можно сверить по `SHA256SUMS.txt` из того же релиза.
+
 ## Поддерживаемые форматы
 
 | Формат | Расширения | Что нужно знать |
@@ -33,7 +39,16 @@ python -m venv .venv
 
 ## Сборка exe
 
-Запустите `build.bat`. Он собирает программу в один файл `dist\markitdown.exe` с помощью PyInstaller и пишет ход сборки в `build.log`. В конце лога должно быть «Код завершения: 0».
+Локально: запустите `build.bat`. Он собирает программу в один файл `dist\markitdown.exe` с помощью PyInstaller и пишет ход сборки в `build.log`. В конце лога должно быть «Код завершения: 0».
+
+Через GitHub Actions: отправьте тег с номером версии, и workflow `.github/workflows/release.yml` соберёт exe на Windows и опубликует релиз.
+
+```
+git tag v1.1.0
+git push origin v1.1.0
+```
+
+Версии всех зависимостей для сборки зафиксированы в `constraints.txt`.
 
 ## Безопасность
 
@@ -53,4 +68,10 @@ python -m venv .venv
 | `app.py` | Окно программы. |
 | `extra_converters.py` | Конвертеры `.doc`, `.ppt`, `.rtf`, `.odt`, `.epub`. |
 | `requirements.txt` | Зависимости. |
+| `constraints.txt` | Точные версии зависимостей для сборки. |
+| `.github/workflows/release.yml` | Сборка exe и публикация релиза. |
 | `build.bat`, `markitdown.spec` | Сборка exe. |
+
+## Лицензия
+
+[MIT](LICENSE). Библиотека MarkItDown распространяется под собственной лицензией MIT.
